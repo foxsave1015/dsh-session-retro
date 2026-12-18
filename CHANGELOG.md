@@ -15,7 +15,7 @@ Initial release.
   live skills directory, and it is a command a person types.
 - Optional `GET /retro` / `POST /retro` review route on the Harness web server, inert until
   `RETRO_REVIEW_TOKEN` is set, constant-time compared.
-- `tests/retro_test.mjs`: 62 offline checks against temp directories and a fake ctx.
+- `tests/retro_test.mjs`: 64 checks against temp directories and a fake ctx.
 
 ### Design decisions worth knowing before you use it
 - The plugin never writes a rule. It writes a template and asks four questions; promotion of an untouched

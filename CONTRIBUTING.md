@@ -18,7 +18,7 @@ index.js              the plugin: subscribe, record, write drafts
 retro/core.mjs        pure layer: slugs, containment, rendering, promotion
 scripts/retro.mjs     review CLI: list / show / apply / reject
 scripts/count-checks.mjs
-tests/retro_test.mjs  62 offline checks against a fake ctx
+tests/retro_test.mjs  64 checks against a fake ctx
 ```
 
 No runtime dependencies, Node 18+. The plugin's only external surface is the DSH `ctx` object; keep it that way

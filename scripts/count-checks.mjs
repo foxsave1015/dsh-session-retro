@@ -5,7 +5,7 @@
 // The sibling repositories each published a stale total at least once, and one of them shipped a whole test
 // suite that no CI step ever executed. Both failure modes are cheap to prevent and neither prevents itself,
 // so this script re-runs everything and fails the build on a mismatch.
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -64,6 +64,31 @@ for (const file of DOCS) {
     if (value < 10) continue // prose numbers like "four questions" are not totals; only counts of checks are
     const line = text.slice(0, match.index).split('\n').length
     if (value !== total) problems.push(`${file}:${line} claims ${value} checks; the suite measures ${total}`)
+  }
+}
+
+// every path the manifest promises must exist: a published package that advertises a file it does not ship is
+// the same class of defect as a document quoting a number nobody measured
+let manifest
+try {
+  manifest = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
+} catch (error) {
+  problems.push(`package.json unreadable: ${error.message}`)
+}
+if (manifest) {
+  for (const entry of manifest.files ?? []) {
+    if (entry.includes('*')) {
+      problems.push(`package.json files entry "${entry}" uses a glob; ship explicit paths so this check can see them`)
+      continue
+    }
+    if (!existsSync(path.join(ROOT, entry))) problems.push(`package.json promises "${entry}" in files, but it is not in the tree`)
+  }
+  for (const [bin, target] of Object.entries(manifest.bin ?? {})) {
+    if (!existsSync(path.join(ROOT, target))) problems.push(`bin "${bin}" points at ${target}, which is not in the tree`)
+  }
+  const declared = new Set(manifest.files ?? [])
+  for (const required of ['index.js', 'retro/core.mjs', 'scripts/retro.mjs', 'README.md', 'DISCLAIMER.md', 'LICENSE', 'cordis.patch.yml']) {
+    if (existsSync(path.join(ROOT, required)) && !declared.has(required)) problems.push(`${required} exists but is not in package.json files: it will be missing from the published package`)
   }
 }
 
