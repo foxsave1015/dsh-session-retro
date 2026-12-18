@@ -1,3 +1,5 @@
+# no trailing-slash rule for "retro/" here: the source directory is also named retro, and ignoring it by
+# analogy with the runtime data dir (~/.dsh/retro) is exactly what hid retro/core.mjs from the pushed tree
 node_modules/
 dist/
 *.log
@@ -7,5 +9,4 @@ dist/
 Thumbs.db
 .idea/
 .vscode/
-retro/
 __pycache__/

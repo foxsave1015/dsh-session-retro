@@ -150,12 +150,21 @@ console.log('\n5) the plugin against a fake ctx')
   check('the draft body contains the captured assistant text', /first/.test(readFileSync(drafts[0].file, 'utf8')))
   ctx.emit({ id: 's2' }, { type: 'turn/end', data: { reason: 'complete' } })
   check('a different session gets its own draft', core.listDrafts(root).length === 2)
-  ctx.emit({}, { type: 'turn/end' })
-  ctx.emit(null, { type: 'turn/end' })
-  ctx.emit({ id: 's3' }, null)
-  check('malformed events are ignored rather than thrown', true)
+  const beforeMalformed = core.listDrafts(root).length
+  let threw = ''
+  try {
+    ctx.emit({}, { type: 'turn/end' })
+    ctx.emit(null, { type: 'turn/end' })
+    ctx.emit({ id: 's3' }, null)
+  } catch (error) {
+    threw = `${error.name}: ${error.message}`
+  }
+  check('malformed events do not throw out of the handler', threw === '', threw)
+  check('an idless session or a null event writes nothing', core.listDrafts(root).length === beforeMalformed, `${beforeMalformed} -> ${core.listDrafts(root).length}`)
+  ctx.emit({ id: 's4' }, { type: 'turn/end', data: null })
+  check('a turn/end with no data payload still captures a draft', core.listDrafts(root).length === beforeMalformed + 1, String(core.listDrafts(root).length))
   check('no failure was logged for malformed events', !logged.some(([level]) => level === 'error'), JSON.stringify(logged.filter(([l]) => l === 'error')))
-  check('stats are exposed for /status style reads', typeof handle.stats === 'function' && handle.stats().drafts === 2, JSON.stringify(handle.stats?.()))
+  check('stats agree with the drafts actually on disk', typeof handle.stats === 'function' && handle.stats().drafts === core.listDrafts(root).length && handle.stats().failures === 0, JSON.stringify(handle.stats?.()))
   rmSync(root, { recursive: true, force: true })
 }
 

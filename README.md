@@ -68,7 +68,7 @@ token and read `GET /retro` on the Harness web server.
 node tests/retro_test.mjs
 ```
 
-62 checks, offline, against temp directories and a fake `ctx`: no Harness, no network, and nothing is ever
+64 checks, offline, against temp directories and a fake `ctx`: no Harness, no network, and nothing is ever
 written to the real skills directory by the suite. The refusal paths are asserted by their error text, because a
 guard whose message is wrong is a guard people route around.
 
