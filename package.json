@@ -1,0 +1,53 @@
+{
+  "name": "dsh-session-retro",
+  "version": "0.1.0",
+  "description": "DSH plugin that captures a mechanical retro and a skill draft after each turn ends. Drafts stay in a review area; promotion into the live skills directory is an explicit human action.",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./core": "./retro/core.mjs"
+  },
+  "bin": {
+    "retro": "scripts/retro.mjs"
+  },
+  "files": [
+    "index.js",
+    "retro/core.mjs",
+    "scripts/retro.mjs",
+    "cordis.patch.yml",
+    "README.md",
+    "DISCLAIMER.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node tests/retro_test.mjs",
+    "retro": "node scripts/retro.mjs",
+    "test:counts": "node scripts/count-checks.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "cordis",
+    "plugin",
+    "retrospective",
+    "skills",
+    "review-queue"
+  ],
+  "author": "foxsave1015",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/foxsave1015/dsh-session-retro.git"
+  },
+  "homepage": "https://github.com/foxsave1015/dsh-session-retro#readme",
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.1.0"
+  },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" }
+  }
+}

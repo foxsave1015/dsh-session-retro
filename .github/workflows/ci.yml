@@ -1,0 +1,45 @@
+name: CI
+
+# Everything here is offline: the suite drives the plugin against a fake ctx and temp directories. No Harness,
+# no network, and no real skills directory is ever touched by a CI run.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: ['20', '22', '24']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Syntax check every module
+        shell: bash
+        run: |
+          for f in index.js retro/*.mjs scripts/*.mjs tests/*.mjs; do node --check "$f"; done
+
+      - name: Plugin suite (offline, fake ctx, temp roots)
+        shell: bash
+        run: node tests/retro_test.mjs
+
+      - name: Documented totals match the measured ones
+        shell: bash
+        run: node scripts/count-checks.mjs
+        # Runs last on purpose: a broken suite should be reported by the suite step, not as a mismatched
+        # number three steps later.

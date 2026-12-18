@@ -1,0 +1,16 @@
+- insert:
+    - id: session-retro
+      name: '@local/dsh-session-retro'
+      config:
+        # The plugin observes sessions and writes drafts. Set false to make it inert without uninstalling.
+        enabled: true
+        # Where retros and drafts live. Everything stays under this directory; the live skills directory is
+        # never written by the event path.
+        root: ''          # empty -> ~/.dsh/retro
+        # Cap what is captured from the conversation. Assistant text is fenced and truncated on the way in.
+        includeAssistantText: true
+        # Optional one-line reason stamped into each draft. Leave empty and the draft says so explicitly.
+        title: ''
+        # Read/review route on the Harness web server. Inert until the token env var exists.
+        reviewPath: /retro
+        reviewTokenEnv: RETRO_REVIEW_TOKEN
