@@ -92,6 +92,58 @@ if (manifest) {
   }
 }
 
+// The About text on GitHub is a claim like any other. It lives on the server, so nothing in this repository
+// can see it rot: one of the sibling repositories let a stale total sit in its description for several
+// releases. Opt in with --remote (needs network, so it must not join the offline default) and CI runs it as
+// its own step.
+if (process.argv.includes('--remote')) {
+  const WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20 }
+  const asNumber = token => (/^\d+$/.test(token) ? Number(token) : WORDS[String(token).toLowerCase()])
+  let repo = null
+  let lastStatus = 0
+  let lastBody = ''
+  let fetchError = ''
+  // try/catch wraps only the network read: a bug in the comparison below must not be reported as "could not
+  // read the description" — the sibling repositories have a shared scar tissue about that failure mode.
+  try {
+    // CI hands this step its own token (github.token: read-only, expires with the run). Shared runner IPs
+    // hit GitHub's unauthenticated rate limit, and the 403 body carries no description field, which in the
+    // sibling suite surfaced as a misleading "got none". Three attempts with backoff; no-cache because a
+    // control run once read a stale description right after it was changed and the check passed a lie.
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const token = process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN ?? ''
+      const response = await fetch(`https://api.github.com/repos/foxsave1015/dsh-session-retro?cb=${Date.now()}`, {
+        headers: {
+          accept: 'application/vnd.github+json',
+          'user-agent': 'dsh-session-retro',
+          'cache-control': 'no-cache',
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
+        },
+        signal: AbortSignal.timeout(15_000),
+      })
+      lastStatus = response.status
+      lastBody = await response.text()
+      try { repo = JSON.parse(lastBody) } catch { repo = null }
+      if (response.ok && String(repo?.description ?? '')) break
+      if ([403, 429, 500, 502, 503].includes(response.status)) await new Promise(resolve => setTimeout(resolve, 3000 * (attempt + 1)))
+    }
+  } catch (error) {
+    fetchError = error.message
+  }
+  const description = String(repo?.description ?? '')
+  if (!description) {
+    problems.push(fetchError
+      ? `--remote could not read the repository description: ${fetchError}`
+      : `--remote could not read the repository description (http ${lastStatus}): ${(lastBody || '').slice(0, 160)}`)
+  } else {
+    for (const match of description.matchAll(/(\d+|[a-z]+)\s+offline\s+checks/gi)) {
+      const value = asNumber(match[1])
+      if (value !== total) problems.push(`the repository description claims ${match[1]} offline checks; this repository measures ${total}`)
+    }
+    console.log(`remote: description claims checked against ${total} checks`)
+  }
+}
+
 if (problems.length) {
   console.log('\nCOUNT CHECK FAILED')
   for (const problem of problems) console.log(' - ' + problem)
