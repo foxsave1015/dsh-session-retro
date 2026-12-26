@@ -15,6 +15,7 @@
  *     write goes through `assertContained`.
  */
 
+import { timingSafeEqual } from 'node:crypto'
 import { existsSync, mkdirSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -41,8 +42,22 @@ function readConfig (config = {}) {
   }
 }
 
-export async function activate (ctx) {
-  const config = readConfig(ctx.config?.get?.('session-retro') ?? {})
+/** Visible text from the compact AssistantStreamRecord list that assistant/message carries as data.stream. */
+function assistantText (stream) {
+  if (!Array.isArray(stream)) return ''
+  let text = ''
+  for (const record of stream) {
+    if (record?.type === 'text-chunks' && Array.isArray(record.texts)) {
+      for (const part of record.texts) if (typeof part === 'string') text += part
+    } else if (record?.type === 'chunk' && record.chunk?.type === 'text-delta' && typeof record.chunk.text === 'string') {
+      text += record.chunk.text
+    }
+  }
+  return text
+}
+
+export async function activate (ctx, rowConfig) {
+  const config = readConfig(rowConfig ?? ctx.config?.get?.('session-retro') ?? {})
   const log = {
     info: message => ctx.logger?.info?.(message),
     warn: message => ctx.logger?.warn?.(message),
@@ -77,12 +92,15 @@ export async function activate (ctx) {
     }
     const record = { type: String(event?.type ?? 'unknown'), at: Date.now() }
     if (config.includeAssistantText && event?.type === 'assistant/message') {
-      // the bridge consumes event.data.stream; capture only the settled text, and cap it hard
+      // assistant/message carries the compact AssistantStreamRecord list as data.stream. Text deltas are
+      // normally packed as text-chunks; a raw text-delta chunk is legal too. Read it synchronously so the
+      // draft is written after the settled message, without competing with the bridge's own expansion.
       let text = ''
       try {
-        for (const item of event?.data?.chunks ?? []) text += String(item?.text ?? item?.delta?.text ?? '')
+        text = assistantText(event?.data?.stream)
       } catch { /* an unexpected stream shape must never break a live session */ }
       record.text = text.slice(0, 4000)
+      record.turn = event?.data?.turn ?? null
     }
     state.events.push(record)
     if (state.events.length > MAX_EVENTS_PER_SESSION) state.events.splice(0, state.events.length - MAX_EVENTS_PER_SESSION)
@@ -105,10 +123,11 @@ export async function activate (ctx) {
   })
 
   // Optional read/review surface. Fail-closed: with no token in the environment the route answers 503.
-  if (ctx.webServer?.register) {
-    const { timingSafeEqual } = await import('node:crypto')
+  // ctx.get keeps the service optional, so a headless profile (no web server) still captures events.
+  const webServer = typeof ctx.get === 'function' ? ctx.get('webServer') : ctx.webServer
+  if (webServer?.register) {
     const token = String(process.env[config.reviewTokenEnv] ?? '')
-    ctx.webServer.register(config.reviewPath, async (req, res) => {
+    const handler = async (req, res) => {
       if (!token) {
         res.writeHead(503, { 'content-type': 'application/json' })
         return res.end(JSON.stringify({ error: `${config.reviewTokenEnv} is not set; the review route is inert` }))
@@ -150,7 +169,12 @@ export async function activate (ctx) {
       }
       res.writeHead(405, { 'content-type': 'application/json' })
       res.end(JSON.stringify({ error: 'GET the list, POST {action:"apply"|"reject", id}' }))
-    })
+    }
+    ctx.effect(() => webServer.register({
+      kind: 'exact',
+      path: config.reviewPath,
+      handler,
+    }))
     log.info(`session-retro: review route ${config.reviewPath} registered (${token ? 'token set' : 'inert until ' + config.reviewTokenEnv + ' is set'})`)
   }
 
@@ -159,4 +183,10 @@ export async function activate (ctx) {
     root: config.root,
     stats: () => ({ sessions: tracked.size, failures, drafts: listDrafts(config.root).length }),
   }
+}
+
+/** Cordis 4 entry point: DSH mounts a module by its `apply(ctx, config)` export. Its return value
+ *  is interpreted as an effect, so the handle `activate` returns for local tests is not passed back. */
+export async function apply (ctx, config) {
+  await activate(ctx, config)
 }
