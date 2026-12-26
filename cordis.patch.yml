@@ -1,6 +1,6 @@
 - insert:
     - id: session-retro
-      name: '@local/dsh-session-retro'
+      name: 'dsh-session-retro'
       config:
         # The plugin observes sessions and writes drafts. Set false to make it inert without uninstalling.
         enabled: true

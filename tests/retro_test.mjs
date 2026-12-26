@@ -141,13 +141,14 @@ console.log('\n5) the plugin against a fake ctx')
   const handle = await plugin.activate(ctx)
   check('the plugin registers a session/event listener', ctx.handlers.length === 1, ctx.handlers.length)
   check('activation reports enabled with the root it will use', handle.enabled === true && handle.root === root)
-  ctx.emit({ id: 's1' }, { type: 'assistant/message', data: { chunks: [{ text: 'first' }] } })
-  ctx.emit({ id: 's1' }, { type: 'turn/end', data: { reason: 'complete' } })
-  ctx.emit({ id: 's1' }, { type: 'turn/end', data: { reason: 'complete' } })
+  const streamOf = (...pieces) => [{ type: 'text-chunks', time0: 1, index: 0, dt: pieces.slice(1).map(() => 1), texts: pieces }]
+  ctx.emit({ id: 's1' }, { type: 'assistant/message', data: { turn: 1, stream: streamOf('first ', 'answer') } })
+  ctx.emit({ id: 's1' }, { type: 'turn/end', data: { reason: 'complete', turn: 1 } })
+  ctx.emit({ id: 's1' }, { type: 'turn/end', data: { reason: 'complete', turn: 1 } })
   const drafts = core.listDrafts(root)
   check('one turn/end produces one draft', drafts.length === 1, JSON.stringify(drafts))
   check('a second turn/end in the same session does not add another', core.listDrafts(root).length === 1)
-  check('the draft body contains the captured assistant text', /first/.test(readFileSync(drafts[0].file, 'utf8')))
+  check('the draft body contains the streamed assistant text', /first answer/.test(readFileSync(drafts[0].file, 'utf8')), readFileSync(drafts[0].file, 'utf8').slice(0, 200))
   ctx.emit({ id: 's2' }, { type: 'turn/end', data: { reason: 'complete' } })
   check('a different session gets its own draft', core.listDrafts(root).length === 2)
   const beforeMalformed = core.listDrafts(root).length
@@ -200,7 +201,8 @@ console.log('\n7) the review route is fail-closed')
     config: { get: () => ({ root }) },
     logger: { info: m => logged.push(m), warn: () => {}, error: () => {}, debug: () => {} },
     on () {},
-    webServer: { register: (p, handler) => routes.push([p, handler]) },
+    effect: fn => fn(),
+    webServer: { register: (route) => { routes.push([route.path, route.handler]); return () => {} } },
   }
   await plugin.activate(ctx)
   check('a route was registered', routes.length === 1 && routes[0][0] === '/retro')
@@ -214,7 +216,7 @@ console.log('\n7) the review route is fail-closed')
   const inert = await respond({ method: 'GET', headers: {} })
   check('with no token the route answers 503 and says why', inert.status === 503 && /not set/.test(inert.body), inert.body)
   process.env.RETRO_REVIEW_TOKEN = 'right-token'
-  const ctx2 = { config: { get: () => ({ root }) }, logger: { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} }, on () {}, webServer: { register: (p, handler) => routes.push([p, handler]) } }
+  const ctx2 = { config: { get: () => ({ root }) }, logger: { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} }, on () {}, effect: fn => fn(), webServer: { register: (route) => { routes.push([route.path, route.handler]); return () => {} } } }
   await plugin.activate(ctx2)
   const [, handler2] = routes[1]
   const bad = await respond.bind(null)
