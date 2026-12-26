@@ -2,6 +2,15 @@
 
 All notable changes. The format follows Keep a Changelog; this project uses Semantic Versioning.
 
+## [Unreleased]
+
+### Added
+- `count-checks.mjs --remote` now compares the GitHub About text against the measured totals, and CI runs it
+  as its own step with the workflow's own read-only token. One of the sibling repositories let a stale total
+  sit in its description for several releases; the description lives on the server, so every offline check is
+  blind to it. The read retries three attempts with backoff on rate-limit statuses, so a shared-IP limit
+  reports as a limit instead of a missing description.
+
 ## [0.1.0] - 2026-12-19
 
 Initial release.

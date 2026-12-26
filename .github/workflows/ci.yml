@@ -43,3 +43,13 @@ jobs:
         run: node scripts/count-checks.mjs
         # Runs last on purpose: a broken suite should be reported by the suite step, not as a mismatched
         # number three steps later.
+
+      - name: Repository description matches the measurements
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: node scripts/count-checks.mjs --remote
+        # The About text lives on the server, so every check above is blind to it. The run's own read-only
+        # token (expires with the job, not a secret): shared runner IPs hit the unauthenticated rate limit,
+        # and the 403 body has no description field. The script backs off across three attempts and reports
+        # the real HTTP status on failure, so a limit reads as a limit, not as a missing description.
